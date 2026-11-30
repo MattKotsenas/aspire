@@ -516,7 +516,6 @@ public class DockerContainerRuntimeTests(ITestOutputHelper output)
             "for this archive, or run the publish with a container runtime that can save OCI archives, such as Podman.",
             exception.Message);
         Assert.Equal(4, processRunner.Commands.Count);
-        Assert.Empty(processRunner.ProcessSpecs);
     }
 
     [Fact]
@@ -540,7 +539,6 @@ public class DockerContainerRuntimeTests(ITestOutputHelper output)
 
         Assert.Equal("options", exception.ParamName);
         Assert.Empty(processRunner.Commands);
-        Assert.Empty(processRunner.ProcessSpecs);
     }
 
     [Fact]

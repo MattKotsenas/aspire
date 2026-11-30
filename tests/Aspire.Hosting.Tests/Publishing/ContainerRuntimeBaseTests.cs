@@ -661,7 +661,6 @@ public class ContainerRuntimeBaseTests
             Assert.Equal(expected, runner.Commands[1].Arguments);
             Assert.Equal(directory.FullName, runner.Commands[1].WorkingDirectory);
             Assert.Equal(2, runner.Commands.Count);
-            Assert.Empty(runner.ProcessSpecs);
         }
         finally
         {
@@ -792,7 +791,6 @@ public class ContainerRuntimeBaseTests
         Assert.Equal("docker", command.ExecutablePath);
         Assert.Equal(["login", "--username", username, "--password-stdin", registryServer], command.Arguments);
         Assert.Equal(Encoding.UTF8.GetBytes(password + Environment.NewLine), Assert.Single(runner.Executions).Input);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
@@ -809,7 +807,6 @@ public class ContainerRuntimeBaseTests
         var command = Assert.Single(runner.Commands);
         Assert.Equal("docker", command.ExecutablePath);
         Assert.Equal(["tag", localImageName, targetImageName], command.Arguments);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
@@ -826,7 +823,6 @@ public class ContainerRuntimeBaseTests
         var command = Assert.Single(runner.Commands);
         Assert.Equal("docker", command.ExecutablePath);
         Assert.Equal(["rmi", imageName], command.Arguments);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
@@ -897,7 +893,6 @@ public class ContainerRuntimeBaseTests
                     Assert.Equal(expected, command.Arguments);
                     Assert.Equal(context.WorkingDirectory, command.WorkingDirectory);
                 });
-            Assert.Empty(runner.ProcessSpecs);
         }
         finally
         {
@@ -931,7 +926,6 @@ public class ContainerRuntimeBaseTests
                 Assert.Equal(["ps", "--filter", $"label=com.docker.compose.project={projectName}", "--format", "json"], command.Arguments);
                 Assert.Equal(context.WorkingDirectory, command.WorkingDirectory);
             });
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     private sealed class TestContainerRuntime(IProcessRunner? processRunner = null, string? runtimeExecutable = null) : ContainerRuntimeBase<TestContainerRuntime>(NullLogger<TestContainerRuntime>.Instance, processRunner ?? new DefaultProcessRunner())

@@ -9,6 +9,7 @@
 
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Ats;
@@ -18,6 +19,7 @@ using Aspire.Hosting.Dcp.Process;
 using Aspire.Hosting.Pipelines;
 using Aspire.Hosting.Publishing;
 using Aspire.Hosting.Resources;
+using Aspire.Hosting.Testing;
 using Aspire.Hosting.Tests.Publishing;
 using Aspire.Hosting.Tests.Utils;
 using Aspire.Hosting.Utils;
@@ -25,6 +27,7 @@ using Aspire.TestUtilities;
 using Microsoft.AspNetCore.InternalTesting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aspire.Hosting.Dotnet.Tests;
 
@@ -1189,6 +1192,73 @@ public class DotnetProjectResourceTests(ITestOutputHelper outputHelper)
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RunContainerRuntimeAsync_UsesSelectedRuntimeAndTrimsCombinedOutput(bool podman, bool errorOnly)
+    {
+        var runner = new TestProcessRunner();
+        IContainerRuntime runtime = podman
+            ? new PodmanContainerRuntime(NullLogger<PodmanContainerRuntime>.Instance, runner)
+            : new DockerContainerRuntime(NullLogger<DockerContainerRuntime>.Instance, runner);
+        var script = new FakeEventStream<byte>(
+        [
+            Emit<byte>.Started(1),
+            Emit<byte>.Stdout(Encoding.UTF8.GetBytes(errorOnly ? "" : "  first\r\n")),
+            Emit<byte>.Stderr("warning\n"u8),
+            Emit<byte>.Stdout(Encoding.UTF8.GetBytes(errorOnly ? "" : "last  ")),
+            Emit<byte>.StdoutCompleted(),
+            Emit<byte>.StderrCompleted(),
+            Emit<byte>.Exited(0)
+        ]);
+        runner.Enqueue(script);
+        string[] arguments = ["run", "--rm", "image with spaces", "quote\"value", ""];
+        Assert.Empty(runner.Commands);
+        Assert.Equal(0, script.DisposeCount);
+
+        var output = await RunContainerRuntimeAsync(runner, runtime, arguments, TestContext.Current.CancellationToken);
+
+        Assert.Equal(errorOnly ? "warning" : $"first{Environment.NewLine}warning{Environment.NewLine}last", output);
+        var command = Assert.Single(runner.Commands);
+        Assert.Equal(podman ? "podman" : "docker", command.ExecutablePath);
+        Assert.Equal(arguments, command.Arguments);
+        Assert.Equal(ProcessInputMode.Closed, Assert.Single(runner.Executions).InputMode);
+        Assert.Equal(1, script.DisposeCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunContainerRuntimeAsync_RejectsGenuineNonzeroExit(bool podman)
+    {
+        var runner = new TestProcessRunner();
+        IContainerRuntime runtime = podman
+            ? new PodmanContainerRuntime(NullLogger<PodmanContainerRuntime>.Instance, runner)
+            : new DockerContainerRuntime(NullLogger<DockerContainerRuntime>.Instance, runner);
+        var script = new FakeEventStream<byte>(
+        [
+            Emit<byte>.Started(1),
+            Emit<byte>.Stderr("runtime rejected the image\n"u8),
+            Emit<byte>.StdoutCompleted(),
+            Emit<byte>.StderrCompleted(),
+            Emit<byte>.Exited(17)
+        ]);
+        runner.Enqueue(script);
+        Assert.Empty(runner.Commands);
+        Assert.Equal(0, script.DisposeCount);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => RunContainerRuntimeAsync(
+            runner, runtime, ["image", "load", "--input", "archive with spaces.tar"], TestContext.Current.CancellationToken));
+
+        Assert.Equal($"Container runtime '{runtime.Name}' exited with code 17.{Environment.NewLine}runtime rejected the image", failure.Message);
+        var command = Assert.Single(runner.Commands);
+        Assert.Equal(podman ? "podman" : "docker", command.ExecutablePath);
+        Assert.Equal(["image", "load", "--input", "archive with spaces.tar"], command.Arguments);
+        Assert.Equal(1, script.DisposeCount);
+    }
+
     private static async Task<string> RunContainerRuntimeAsync(
         IProcessRunner processRunner,
         IContainerRuntime runtime,
@@ -1201,16 +1271,30 @@ public class DotnetProjectResourceTests(ITestOutputHelper outputHelper)
             "Podman" => "podman",
             _ => throw new InvalidOperationException($"Unexpected container runtime '{runtime.Name}'.")
         };
-        var (pendingResult, process) = processRunner.Run(new ProcessSpec(executable)
+        var output = new ProcessOutputCapture(ProcessSpec.DefaultRetainedOutputLineCount);
+        var exitCode = await processRunner.CreateExecution(new ProcessCommand(executable)
         {
-            ArgumentList = arguments,
-            ThrowOnNonZeroReturnCode = true
-        });
-        await using var processLifetime = process.ConfigureAwait(false);
-        var result = await pendingResult.WaitAsync(cancellationToken);
-        Assert.Equal(0, result.ExitCode);
+            Arguments = arguments
+        })
+            .DecodeChars(Encoding.UTF8)
+            .FrameLines()
+            .OnStandardOutput(CaptureLine)
+            .OnStandardError(CaptureLine)
+            .ExecuteAsync(cancellationToken);
+        if (exitCode != 0)
+        {
+            throw new InvalidOperationException($"Container runtime '{runtime.Name}' exited with code {exitCode}.{Environment.NewLine}{output.GetFormattedOutput()}");
+        }
 
-        return string.Join(Environment.NewLine, result.ProcessOutput).Trim();
+        return string.Join(Environment.NewLine, output.ToArray()).Trim();
+
+        void CaptureLine(string line)
+        {
+            if (line.Length > 0)
+            {
+                output.Add(line);
+            }
+        }
     }
 
     private static string CreateProjectDirectory(string workspacePath)

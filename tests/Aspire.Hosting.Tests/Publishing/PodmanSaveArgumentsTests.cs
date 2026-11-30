@@ -191,7 +191,6 @@ public class PodmanSaveArgumentsTests
 
         Assert.Equal("options", exception.ParamName);
         Assert.Empty(processRunner.Commands);
-        Assert.Empty(processRunner.ProcessSpecs);
     }
 
     [Theory]

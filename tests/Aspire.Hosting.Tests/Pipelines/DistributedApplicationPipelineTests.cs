@@ -63,7 +63,6 @@ public class DistributedApplicationPipelineTests(ITestOutputHelper testOutputHel
             command => Assert.Equal(["tag", "local:latest", remoteImageName], command.Arguments),
             command => Assert.Equal(["push", remoteImageName], command.Arguments));
         Assert.All(runner.Commands, command => Assert.Equal("docker", command.ExecutablePath));
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]

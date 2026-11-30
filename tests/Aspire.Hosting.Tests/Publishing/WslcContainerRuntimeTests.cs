@@ -33,7 +33,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
 
         Assert.Equal(expected, await runtime.CheckIfRunningAsync(TestContext.Current.CancellationToken));
         Assert.Equal(["container", "ls", "-n", "1"], Assert.Single(runner.Commands).Arguments);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -48,7 +47,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
 
         Assert.Equal(["container", "ls", "-n", "1"], Assert.Single(runner.Commands).Arguments);
         Assert.Equal(1, script.DisposeCount);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -66,7 +64,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
         Assert.Same(failure, exception);
         Assert.Equal(["container", "ls", "-n", "1"], Assert.Single(runner.Commands).Arguments);
         Assert.Equal(1, script.DisposeCount);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -101,7 +98,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
         Assert.Equal("secret-value", command.EnvironmentVariables["TOKEN"]);
         Assert.True(command.InheritEnvironmentVariables);
         Assert.Equal(1, script.DisposeCount);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
@@ -135,7 +131,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
             }
             expected.Add(Path.GetFullPath("context"));
             Assert.Equal(expected, Assert.Single(runner.Commands).Arguments);
-            Assert.Empty(runner.ProcessSpecs);
             Assert.Equal(explicitValue, buildArguments[variable]);
         }
         finally
@@ -161,7 +156,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
 
         Assert.Contains("WSLc does not support selecting a platform", exception.Message);
         Assert.Empty(runner.Commands);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
@@ -183,7 +177,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
 
         Assert.Contains("WSLc does not support Dockerfile image archive output or OCI image format selection.", exception.Message);
         Assert.Empty(runner.Commands);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -236,7 +229,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
             Assert.Equal(cancellation.Token, exception.CancellationToken);
             Assert.Equal(1, script.DisposeCount);
             Assert.Single(runner.Commands);
-            Assert.Empty(runner.ProcessSpecs);
         }
         finally
         {
@@ -278,7 +270,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
             Assert.Single(runner.Commands);
         }
         Assert.Equal(["container", "ls", "-n", "1"], runner.Commands[0].Arguments);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -304,7 +295,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
 
         Assert.Contains("WSLc does not support Dockerfile image archive output", exception.Message);
         Assert.Equal(["container", "ls", "-n", "1"], Assert.Single(runner.Commands).Arguments);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -338,7 +328,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
             },
             command => Assert.Equal(["rmi", "myapp:next"], command.Arguments));
         Assert.All(runner.Commands, command => Assert.Equal("wslc", command.ExecutablePath));
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Fact]
@@ -353,7 +342,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
         var result = await runtime.InspectImageConfigAsync(imageName, TestContext.Current.CancellationToken);
 
         Assert.Equal(["image", "inspect", imageName, "--format", "json"], Assert.Single(runner.Commands).Arguments);
-        Assert.Empty(runner.ProcessSpecs);
         Assert.Equal(ContainerImageInspectionStatus.Succeeded, result.Status);
         Assert.Equal(json, result.RawJson);
         Assert.True(result.TryGetConfig(out var config));
@@ -426,7 +414,6 @@ public class WslcContainerRuntimeTests(ITestOutputHelper output)
         var inspection = await runtime.InspectImageManifestAsync("image", TestContext.Current.CancellationToken);
         Assert.Equal(ContainerImageInspectionStatus.Unsupported, inspection.Status);
         Assert.Empty(runner.Commands);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
 }

@@ -3,7 +3,6 @@
 
 using System.Runtime.CompilerServices;
 using System.Text;
-using Aspire.Hosting.Dcp.Process;
 using Aspire.Hosting.Utils;
 
 namespace Aspire.Hosting.Tests.Pipelines;
@@ -12,20 +11,6 @@ internal sealed class PipelineOutputTestProcessRunner(Func<IReadOnlyList<string>
 {
     internal List<IReadOnlyList<string>> Calls { get; } = [];
     internal List<byte[]> Inputs { get; } = [];
-
-    public (Task<ProcessResult>, IAsyncDisposable) Run(ProcessSpec processSpec) => throw new NotSupportedException();
-
-    public async Task<ProcessCaptureResult> RunAndCaptureTextAsync(string executablePath, IReadOnlyList<string> arguments,
-        string workingDirectory, IReadOnlyDictionary<string, string>? environmentVariables = null,
-        ReadOnlyMemory<byte> standardInput = default, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        Calls.Add(arguments.ToArray());
-        Inputs.Add(standardInput.ToArray());
-        Assert.Equal("0", environmentVariables!["GIT_OPTIONAL_LOCKS"]);
-        var result = await Task.FromResult(capture(arguments));
-        return new ProcessCaptureResult(result.ExitCode, result.StandardOutput, result.StandardError);
-    }
 
     public ProcessExecution CreateExecution(ProcessCommand command, ProcessInputMode inputMode = ProcessInputMode.Closed)
         => ProcessExecution.Create(inputMode, execution => ReadEventsAsync(command, execution));

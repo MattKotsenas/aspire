@@ -39,7 +39,6 @@ public class WslcDotnetPublishingTests(ITestOutputHelper output)
 
         Assert.Contains("WSLc does not support loading multi-platform .NET SDK images into its local image store", exception.Message);
         Assert.Empty(runner.Commands);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
@@ -72,7 +71,6 @@ public class WslcDotnetPublishingTests(ITestOutputHelper output)
 
         Assert.Contains("WSLc does not support the platform-selected Dockerfile build required by PublishWithContainerFiles", exception.Message);
         Assert.Empty(runner.Commands);
-        Assert.Empty(runner.ProcessSpecs);
     }
 
     [Theory]
